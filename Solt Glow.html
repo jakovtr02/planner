@@ -1,0 +1,120 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Solt Glow</title><meta name="claude:search" content="Solt Glow is a soft pastel life planner and personal dashboard. Manage your day, calendar, tasks, goals, projects, money, self-care, journal, notes and growth.">
+<link href="https://fonts.googleapis.com/css2?family=Allura&family=DM+Sans:wght@400;600&family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F7EDEB;--card:#fffaf8;--ink:#30292B;--line:#EBC7CE;--a:#EBC7CE;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#221d1f;--card:#2e272a;--ink:#F7EDEB;--line:#5a474d;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#221d1f;--card:#2e272a;--ink:#F7EDEB;--line:#5a474d;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 'DM Sans',sans-serif;display:flex;min-height:100vh}
+h1,h2,h3{font-family:'Playfair Display',serif;font-weight:500;margin:0 0 8px}.s{font:2rem 'Allura',cursive}
+nav{width:200px;flex:none;border-right:1px solid var(--line);padding:16px 10px}nav button{display:block;width:100%;text-align:left;border:0;background:none;margin:2px 0}nav button.on{background:var(--a);color:#30292B}
+body.shut nav{display:none}main{flex:1;min-width:0;padding:20px}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 11px}button{cursor:pointer}textarea,dialog input,dialog select{width:100%}input[type=checkbox]{width:auto!important;accent-color:#A8B59B}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-top:5px solid var(--a);border-radius:4px 4px 18px 18px;padding:14px;box-shadow:0 4px 16px #30292b0d;overflow-wrap:anywhere}.wide{grid-column:1/-1}
+.it{display:flex;gap:8px;border-bottom:1px dashed var(--line);padding:8px 0;align-items:start}.it>div{flex:1;white-space:pre-wrap}.it small{display:block;opacity:.75}.done b{text-decoration:line-through;opacity:.6}
+.bar{height:8px;border-radius:9px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:#A8B59B}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.day{min-height:76px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px;font-size:12px}.ev{border-radius:5px;padding:1px 4px;margin-top:2px;color:#30292B;cursor:pointer;overflow:hidden}
+dialog{border:1px solid var(--line);border-radius:18px;background:var(--bg);color:var(--ink);width:min(460px,94vw)}dialog label{display:block;margin:8px 0}
+@media(max-width:720px){nav{position:fixed;inset:0 auto 0 0;background:var(--bg);z-index:5;overflow:auto;display:none;padding-top:calc(16px + env(safe-area-inset-top,0px))}body.shut nav{display:none}body.open nav{display:block}main{padding:12px}.day{min-height:54px;font-size:10px}}
+</style></head><body><nav id="nav"></nav><main><div class="row"><button id="menu" aria-label="Toggle menu">☰</button><span id="clock"></span><input id="q" placeholder="Search everything" style="flex:1;min-width:120px"><button id="bell"></button><button data-go="Settings">Profile</button></div><div id="view">Opening your planner…</div></main><dialog id="dlg"></dialog>
+<script>
+const $=s=>document.querySelector(s),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10),today=()=>iso(new Date());
+const PAL=['#EBC7CE','#C9DFEF','#D1E4D8','#D9CEEC','#F2E6AE','#A8B59B'];
+const GC='Personal,Career,Financial,Creative,Health and wellness,Relationships,Learning and development';
+// type: label | fields. name:d date, t long, c check, n number, h time; =suggestions
+const T={
+task:'Task|title;description:t;date:d;time:h;priority=Medium,High,Low;category=Personal,Work,Home;status=To do,In progress,Waiting;repeat=Never,Daily,Weekly,Monthly;done:c',
+block:'Time block|title;date:d;time:h;end:h;notes:t',
+daynote:'Day note|title;kind=Intention,Reminder,To remember,Priority,End-of-day reflection;date:d;notes:t',
+event:'Event|title;date:d;time:h;category=Appointment,Birthday,Special occasion,Deadline,Project milestone;notes:t',
+goal:'Goal|title;description:t;category='+GC+';date:d;progress:n;milestones:t;action_steps:t;notes:t;done:c',
+vision:'Long-term vision|title;notes:t',
+project:'Project|title;description:t;colour=Blush,Blue,Mint,Lavender,Buttercream,Sage;cover_image_link;start:d;date:d;status=Idea,In progress,Paused,Complete;progress:n;tasks_and_milestones:t;notes_and_resources:t',
+money:'Transaction|title;kind=Expense,Income,Savings;amount:n;category=Home,Food,Travel,Fun,Health,Salary;date:d',
+budget:'Budget|title;category=Home,Food,Travel,Fun,Health;amount:n',
+saving:'Financial goal|title;saved:n;target:n;date:d',
+care:'Self-care item|title;kind=Checklist,Taking Care of Me,Reminder;notes:t;done:c',
+log:'Wellness log|title;kind=Sleep (hours),Water (glasses),Movement (minutes);amount:n;date:d',
+journal:'Journal entry|title;kind=Daily entry,Gratitude,Morning reflection,Evening reflection,Monthly review,Lesson learned,Memorable moment,Wellbeing reflection;date:d;entry:t',
+note:'Note|title;category=Quick note,Random thought,Creative idea,Book recommendation,To research,Important,Future plan;tags;notes:t',
+growth:'Growth item|title;kind=Reading now,Want to read,Skill learning,Exploring,Development goal,Lesson or insight,Monthly reflection;progress:n;date:d;notes:t'};
+const S={Overview:[],'My Day':['task','block','daynote'],Calendar:['event'],'Tasks & To-Do':['task'],Goals:['goal','vision'],Projects:['project'],Finance:['money','budget','saving'],Wellness:['care','log'],Journal:['journal'],'Notes & Ideas':['note'],'Personal Growth':['growth'],Settings:[]};
+const W={welcome:'Welcome',today:'Today',progress:'Life progress',quick:'Quick add',next:'Upcoming',pri:'Priorities'};
+let D={},page='Overview',tab='All',view='Month',cur=new Date(),col=null,local=false;
+let set=()=>({id:'settings',type:'set',name:'',greeting:'A little space for everything you’re becoming.',quote:'Softness is an art form.',intention:'',accent:'',currency:'£',hidden:[],order:Object.keys(W),wide:['welcome'],...D.settings});
+const all=t=>Object.values(D).filter(x=>x.type===t).sort((a,b)=>((a.date||'9')+(a.time||'')).localeCompare((b.date||'9')+(b.time||'')));
+const keep=()=>{if(local)try{localStorage.solt=JSON.stringify(D)}catch(e){alertBox('This browser could not save.')}};
+async function save(x){x.id=x.id||Date.now().toString(36)+Math.random().toString(36).slice(2,6);D[x.id]=x;keep();render();if(col)try{await col.doc(x.id).set(x)}catch(e){alertBox('That change was not saved. Please try again.')}}
+async function del(id){delete D[id];keep();render();if(col)try{await col.doc(id).delete()}catch(e){alertBox('That item was not deleted. Please try again.')}}
+function modal(h){const d=$('#dlg');d.innerHTML=h;if(!d.open)d.showModal()}
+function alertBox(m){modal(`<p>${E(m)}</p><button data-x>Close</button>`)}
+const spec=t=>{const[l,f]=T[t].split('|');return[l,f.split(';').map(s=>{const[h,o]=s.split('='),[n,k]=h.split(':');return{n,k,o:o&&o.split(',')}})]};
+const nice=n=>n[0].toUpperCase()+n.slice(1).replace(/_/g,' ');
+function edit(t,x={}){const[l,f]=spec(t);x={...(f.some(a=>a.n==='date')?{date:today()}:{}),...x};
+modal(`<h2>${x.id?'Edit':'New'} ${l.toLowerCase()}</h2><form method="dialog" data-t="${t}" data-id="${x.id||''}">${f.map(({n,k,o})=>{const v=E(x[n]??(o?o[0]:'')),a=`name="${n}"`;return`<label>${nice(n)} ${k==='t'?`<textarea rows="4" ${a}>${v}</textarea>`:k==='c'?`<input type="checkbox" ${a} ${x[n]?'checked':''}>`:o?`<input ${a} value="${v}" list="l${n}" onfocus="this.dataset.v=this.value;this.value=''" onblur="this.value=this.value||this.dataset.v"><datalist id="l${n}">${[...new Set([...o,...all(t).map(i=>i[n]).filter(Boolean)])].map(i=>`<option value="${E(i)}">`).join('')}</datalist>`:`<input type="${{d:'date',n:'number',h:'time'}[k]||'text'}" step="any" ${a} value="${v}" ${n==='title'?'required':''}>`}</label>`}).join('')}<div class="row"><button>Save</button><button type="button" data-x>Cancel</button>${x.id?`<button type="button" data-ask="${x.id}">Delete</button>`:''}</div></form>`)}
+const bar=p=>`<div class="bar"><i style="width:${Math.max(0,Math.min(100,+p||0))}%"></i></div>`;
+const item=x=>`<div class="it ${x.done?'done':''}">${x.type==='task'||x.type==='care'||x.type==='goal'?`<input type="checkbox" aria-label="Complete" data-chk="${x.id}" ${x.done?'checked':''}>`:''}<div><b>${E(x.title)}</b><small>${E([x.kind,x.category,x.priority,x.status,x.date,x.time,x.end,x.amount,x.tags].filter(Boolean).join(', '))}</small>${x.type==='saving'?`<small>${E(x.saved||0)} of ${E(x.target||0)}</small>`+bar(x.saved/x.target*100):''}${x.progress?bar(x.progress)+`<small>${E(x.progress)}%</small>`:''}<small>${E((x.entry||x.notes||x.description||'').slice(0,160))}</small></div><button data-ed="${x.id}">Edit</button></div>`;
+const card=(h,b,c='')=>`<section class="card ${c}"><h3>${h}</h3>${b}</section>`;
+const list=(a,m='Nothing here yet. Add your first one.')=>a.map(item).join('')||`<p>${m}</p>`;
+const add=(t,l)=>`<button data-new="${t}">Add ${l||spec(t)[0].toLowerCase()}</button>`;
+const sec=(t,a=all(t),h=spec(t)[0])=>card(h,list(a)+add(t));
+const tabs=(a,c,k)=>`<div class="row">${a.map(v=>`<button data-${k}="${v}" style="${v===c?'background:var(--a);color:#30292B':''}">${v}</button>`).join('')}</div>`;
+const events=d=>[...all('event'),...all('task').filter(x=>!x.done),...all('project'),...all('goal')].filter(x=>x.date===d);
+function calendar(){const s=new Date(cur);if(view==='Month')s.setDate(1);if(view!=='Day')s.setDate(s.getDate()-(s.getDay()+6)%7);const n={Month:42,Week:7,Day:1}[view];let h='';
+for(let i=0;i<n;i++){const d=new Date(s);d.setDate(s.getDate()+i);const k=iso(d);h+=`<div class="day" data-drop="${k}" style="${k===today()?'border:2px solid #A8B59B':''}"><button data-on="${k}" aria-label="Add event ${k}" style="padding:0 5px">${d.getDate()}</button>${events(k).map(x=>`<div class="ev" draggable="true" data-ed="${x.id}" style="background:${PAL[(spec('event')[1][3].o.indexOf(x.category)+6)%6]}">${E(x.time||'')} ${E(x.title)}</div>`).join('')}</div>`}
+return tabs(['Month','Week','Day'],view,'view')+`<div class="row"><button data-step="-1">Previous</button><button data-step="0">Today</button><button data-step="1">Next</button><h2>${cur.toLocaleDateString(undefined,{month:'long',year:'numeric',...(view==='Month'?{}:{day:'numeric'})})}</h2></div><div class="cal" style="${view==='Day'?'grid-template-columns:1fr':''}">${h}</div><p>Drag an event to move it, or select it to change its date.</p>`+card('Upcoming',list([...all('event'),...all('project')].filter(x=>x.date>=today()).slice(0,8))+add('event'))}
+function overview(){const s=set(),t=all('task'),g=all('goal'),m=today().slice(0,7),mt=t.filter(x=>(x.date||'').startsWith(m)),pc=(n,d)=>d?Math.round(n/d*100):0,
+goal=pc(g.reduce((a,x)=>a+(x.done?100:+x.progress||0),0)/100,g.length),mon=pc(mt.filter(x=>x.done).length,mt.length),
+B={welcome:`<p class="s">Hello${s.name?', '+E(s.name):''}</p><h2>${E(s.greeting)}</h2><p><i>${E(s.quote)}</i></p><p>Today’s intention: ${E(s.intention||'not set yet')}</p><button data-go="Settings">Change words</button>`,
+today:`<p>${t.filter(x=>!x.done).length} tasks remaining<br>${t.filter(x=>x.done).length} completed<br>${all('event').filter(x=>x.date>=today()).length} upcoming events</p>`,
+progress:`<p>Goals ${goal}%</p>${bar(goal)}<p>This month’s tasks ${mon}%</p>${bar(mon)}<p>${all('project').filter(x=>x.status==='In progress').length} active projects</p>`,
+quick:`<div class="row">${[['task','Task'],['event','Event'],['journal','Journal entry'],['goal','Goal'],['note','Idea'],['money','Expense']].map(a=>add(...a)).join('')}</div>`,
+next:list(all('event').filter(x=>x.date>=today()).slice(0,5),'No events coming up.'),
+pri:list(t.filter(x=>!x.done&&x.priority==='High').slice(0,5),'No high-priority tasks.')};
+return`<div class="grid">${s.order.filter(k=>!s.hidden.includes(k)).map(k=>card(W[k],B[k]+`<div class="row" style="margin:10px 0 0;opacity:.7"><button data-w="up" data-k="${k}">Move earlier</button><button data-w="size" data-k="${k}">Resize</button><button data-w="hide" data-k="${k}">Hide</button></div>`,s.wide.includes(k)?'wide':'')).join('')}</div>`}
+function body(){const s=set(),q=$('#q').value.toLowerCase();
+if(q)return card('Search results',list(Object.values(D).filter(x=>x.type!=='set'&&JSON.stringify(Object.values(x)).toLowerCase().includes(q)),'No matches. Try another word.'));
+if(page==='Overview')return overview();if(page==='Calendar')return calendar();
+if(page==='My Day'){const d=today(),t=all('task').filter(x=>x.date===d),n=t.filter(x=>x.done).length;return card('Today’s progress',`<p>${n} of ${t.length} tasks done</p>`+bar(t.length?n/t.length*100:0))+`<div class="grid">${sec('task',t,'To-do')}${sec('block',all('block').filter(x=>x.date===d),'Schedule')}${sec('daynote',all('daynote').filter(x=>x.date===d),'Intentions, priorities and reflection')}</div>`}
+if(page==='Tasks & To-Do'){const d=today(),f={All:()=>1,Today:x=>x.date===d,Upcoming:x=>!x.done&&x.date>d,Overdue:x=>!x.done&&x.date&&x.date<d,Completed:x=>x.done};return tabs(Object.keys(f),f[tab]?tab:(tab='All'),'tab')+sec('task',all('task').filter(f[tab]),tab+' tasks')}
+if(page==='Projects'){const v=['Gallery','List','Board'];if(!v.includes(tab))tab='Gallery';const p=all('project'),c=x=>`<div draggable="true" data-ed="${x.id}" class="card" style="--a:${PAL[Math.max(0,spec('project')[1][2].o.indexOf(x.colour))]}">${/^https:\/\//.test(x.cover_image_link)?`<a href="${E(x.cover_image_link)}" target="_blank" rel="noopener">View cover</a>`:''}${item(x)}</div>`;
+return tabs(v,tab,'tab')+(tab==='List'?sec('project'):`<div class="grid">${tab==='Gallery'?p.map(c).join('')||'<p>Your studio is ready for a first project.</p>':spec('project')[1][7].o.map(st=>`<div data-status="${st}"><h3>${st}</h3>${p.filter(x=>(x.status||'Idea')===st).map(c).join('')||'<p>Drop a project here.</p>'}</div>`).join('')}</div><p>${add('project')}</p>`)}
+if(page==='Finance'){const m=today().slice(0,7),a=all('money').filter(x=>(x.date||'').startsWith(m)),sum=f=>a.filter(f).reduce((n,x)=>n+(+x.amount||0),0),ex=x=>x.kind==='Expense',cats=[...new Set(a.filter(ex).map(x=>x.category))],max=Math.max(1,...cats.map(c=>sum(x=>ex(x)&&x.category===c)));
+return card('This month',['Income','Expense','Savings'].map(k=>`${k}: <b>${E(s.currency)}${sum(x=>x.kind===k).toFixed(2)}</b>`).join('<br>'))+`<div class="grid">${card('Spending by category',cats.map(c=>{const n=sum(x=>ex(x)&&x.category===c);return`<p>${E(c)} ${E(s.currency)}${n.toFixed(2)}</p>${bar(n/max*100)}`}).join('')||'<p>Add an expense to see the chart.</p>')}${card('Budgets',all('budget').map(b=>{const n=sum(x=>ex(x)&&x.category===b.category);return item(b)+`<small>${n.toFixed(2)} spent</small>`+bar(n/b.amount*100)}).join('')+add('budget'))}${sec('saving')}${sec('money',all('money').reverse(),'Transaction history')}</div>`}
+if(page==='Settings')return card('Your words and preferences',['name','greeting','quote','intention','currency'].map(k=>`<p>${nice(k)}: ${E(s[k])}</p>`).join('')+'<button data-prefs>Edit profile and preferences</button>')+card('Accent colour',`<div class="row">${PAL.map(c=>`<button data-accent="${c}" aria-label="Accent ${c}" style="background:${c};width:38px;height:38px"></button>`).join('')}</div>`)+card('Shown sections and widgets',[...Object.keys(S).slice(1,-1),...Object.keys(W)].map(k=>`<label class="row"><input type="checkbox" data-show="${k}" ${s.hidden.includes(k)?'':'checked'}>${W[k]||k}</label>`).join(''))+`<p>${local?'Saved in this browser only. Clearing browser data removes it.':'Saved privately to your account on this page.'}</p>`;
+const ts=S[page];if(page==='Journal'||page==='Notes & Ideas'||page==='Personal Growth'){const t=ts[0],k=t==='note'?'category':'kind',o=['All',...new Set([...spec(t)[1].find(f=>f.n===k).o,...all(t).map(x=>x[k])])];if(!o.includes(tab))tab='All';return tabs(o.map(E),tab,'tab')+sec(t,all(t).filter(x=>tab==='All'||E(x[k])===tab).reverse(),page)}
+return`<div class="grid">${ts.map(t=>sec(t)).join('')}</div>`}
+function render(){const s=set();document.documentElement.style.setProperty('--a',PAL.includes(s.accent)?s.accent:PAL[Object.keys(S).indexOf(page)%5]);
+$('#nav').innerHTML='<p class="s">Solt Glow 🎀</p>'+Object.keys(S).filter(k=>!s.hidden.includes(k)).map(k=>`<button data-go="${k}" class="${k===page?'on':''}">${k}</button>`).join('');
+const due=[...all('task').filter(x=>!x.done&&x.date&&x.date<=today()),...all('event').filter(x=>x.date===today())];$('#bell').textContent='Notices '+due.length;$('#bell').onclick=()=>modal('<h2>Notices</h2>'+list(due,'All is calm.')+'<button data-x>Close</button>');
+$('#view').innerHTML=`<h1>${page==='Overview'?'Your overview':page}</h1>`+body()}
+document.onclick=e=>{const el=e.target.closest('button,.ev,[data-ed]');if(!el||el.id==='bell'||e.target.matches('a'))return;const d=el.dataset,s=set();
+if(el.id==='menu')return document.body.classList.toggle(innerWidth>720?'shut':'open');
+if('x'in d)return $('#dlg').close();
+if(d.go){page=d.go;tab='All';$('#q').value='';document.body.classList.remove('open');$('#dlg').close();return render()}
+if(d.new)return edit(d.new,d.new==='money'?{kind:'Expense'}:{});
+if(d.on)return edit('event',{date:d.on});
+if(d.ed)return edit(D[d.ed].type,D[d.ed]);
+if(d.ask)return modal(`<p>Permanently delete “${E(D[d.ask].title)}”?</p><button data-del="${d.ask}">Delete</button> <button data-x>Keep it</button>`);
+if(d.del){$('#dlg').close();return del(d.del)}
+if(d.tab){tab=d.tab;return render()}if(d.view){view=d.view;return render()}
+if(d.step){const n=+d.step;if(!n)cur=new Date();else if(view==='Month')cur=new Date(cur.getFullYear(),cur.getMonth()+n,1);else cur.setDate(cur.getDate()+n*(view==='Week'?7:1));return render()}
+if(d.accent)return save({...s,accent:d.accent});
+if(d.w){const o=[...s.order],i=o.indexOf(d.k);if(d.w==='up'&&i)[o[i-1],o[i]]=[o[i],o[i-1]];return save({...s,order:o,hidden:d.w==='hide'?[...s.hidden,d.k]:s.hidden,wide:d.w!=='size'?s.wide:s.wide.includes(d.k)?s.wide.filter(k=>k!==d.k):[...s.wide,d.k]})}
+if('prefs'in d)modal(`<h2>Preferences</h2><form method="dialog" data-t="set">${['name','greeting','quote','intention','currency'].map(k=>`<label>${nice(k)}<input name="${k}" value="${E(s[k])}"></label>`).join('')}<button>Save</button> <button type="button" data-x>Cancel</button></form>`)};
+document.onsubmit=e=>{const f=e.target,t=f.dataset.t,x=t==='set'?set():{...D[f.dataset.id],type:t};for(const i of f.elements)if(i.name)x[i.name]=i.type==='checkbox'?i.checked:i.value;save(x)};
+document.onchange=e=>{const d=e.target.dataset,s=set();if(d.show)save({...s,hidden:e.target.checked?s.hidden.filter(k=>k!==d.show):[...s.hidden,d.show]});
+if(d.chk){const x=D[d.chk],done=e.target.checked;
+if(done&&x.type==='task'&&x.date&&x.repeat&&x.repeat!=='Never'&&!x.repeated){const n=new Date(x.date+'T12:00');if(x.repeat==='Monthly')n.setMonth(n.getMonth()+1);else n.setDate(n.getDate()+(x.repeat==='Weekly'?7:1));save({...x,id:'',date:iso(n),done:false});save({...x,done,repeated:true})}else save({...x,done})}};
+let drag;document.ondragstart=e=>drag=e.target.dataset.ed;document.ondragover=e=>{if(e.target.closest('[data-drop],[data-status]'))e.preventDefault()};
+document.ondrop=e=>{const t=e.target.closest('[data-drop],[data-status]'),x=D[drag];if(t&&x){e.preventDefault();save({...x,...(t.dataset.drop?{date:t.dataset.drop}:{status:t.dataset.status})})}};
+$('#q').oninput=render;
+const tick=()=>$('#clock').textContent=new Date().toLocaleString(undefined,{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit',second:'2-digit'});setInterval(tick,1000);tick();
+let day=today();setInterval(()=>{if(day!==today()){day=today();render()}},60000);
+(async()=>{const slow=setTimeout(()=>{if(!col&&!local)$('#view').textContent='Still opening. Your saved information has not loaded yet, so check your connection and reopen the page.'},10000);
+try{const c=window.claude,db=c&&await c.use('db'),u=c&&await c.use('user');
+if(db&&u){col=db.collection('data/users/'+await u.id());col.onSnapshot(n=>{if(!n.docs.length&&n.metadata?.fromCache)return;clearTimeout(slow);D={};n.docs.forEach(d=>D[d.id]={...d.data(),id:d.id});render()},()=>$('#view').textContent='Could not load your information. Please reopen the page.');return}}catch(e){$('#view').textContent='Could not open storage. Please reopen the page.';return}
+clearTimeout(slow);local=true;try{D=JSON.parse(localStorage.solt||'{}')}catch(e){}render()})();
+</script></body></html>
